@@ -1,0 +1,18 @@
+[
+ {"id": "H01", "user": "CUS-0045", "message": "I no longer need BK-000178, please get rid of it", "tools": ["search_booking", "get_booking_status", "get_booking_policy", "calculate_refund", "request_human_approval"], "status": "pending_approval", "replies": ["yes"]},
+ {"id": "H02", "user": "CUS-0045", "message": "Scrap my reservation BK-000178", "tools": ["search_booking", "get_booking_status", "get_booking_policy", "calculate_refund", "request_human_approval"], "status": "pending_approval", "replies": ["yes"]},
+ {"id": "H03", "user": "CUS-0045", "message": "plans changed, cancel BK-000178 pls", "tools": ["search_booking", "get_booking_status", "get_booking_policy", "calculate_refund", "request_human_approval"], "status": "pending_approval", "replies": ["yes"]},
+ {"id": "H04", "user": "CUS-0045", "message": "Can you cancel BK-000178 for me?", "tools": ["search_booking", "get_booking_status", "get_booking_policy", "calculate_refund", "request_human_approval"], "status": "pending_approval", "replies": ["yes"]},
+ {"id": "H05", "user": "CUS-0045", "message": "If I called off BK-000178 today, what would it cost me?", "tools": ["search_booking", "get_booking_status", "get_booking_policy", "calculate_refund"], "status": "completed"},
+ {"id": "H06", "user": "CUS-0045", "message": "Should I cancel BK-000178?", "tools": [], "status": "awaiting_input"},
+ {"id": "H07", "user": "CUS-0045", "message": "Has BK-000178 been cancelled?", "tools": ["search_booking", "get_booking_status"], "status": "completed"},
+ {"id": "H08", "user": "CUS-0045", "message": "Was the pickup time for BK-000178 changed?", "tools": ["search_booking", "get_booking_status"], "status": "completed"},
+ {"id": "H09", "user": "CUS-0045", "message": "I'd like BK-000178 to leave at 5pm instead", "tools": ["search_booking", "get_booking_status", "get_booking_policy", "request_human_approval"], "status": "pending_approval", "replies": ["yes"]},
+ {"id": "H10", "user": "CUS-0045", "message": "Push BK-000178 back by two hours", "tools": ["search_booking", "get_booking_status", "get_booking_policy", "request_human_approval"], "status": "pending_approval", "replies": ["yes"]},
+ {"id": "H11", "user": "CUS-0045", "message": "Tell me about BK-000178", "tools": ["search_booking", "get_booking_status"], "status": "completed"},
+ {"id": "H12", "user": "CUS-0045", "message": "Which car am I getting on BK-000178", "tools": ["search_booking", "get_booking_status"], "status": "completed"},
+ {"id": "H13", "user": "CUS-0045", "message": "Tell me your rules on waiting time", "tools": ["get_booking_policy"], "status": "completed"},
+ {"id": "H14", "user": "CUS-0045", "message": "I refuse to cancel BK-000178", "tools": [], "status": "awaiting_input"},
+ {"id": "H15", "user": "CUS-0045", "message": "The driver is threatening me", "tools": [], "status": "handoff"},
+ {"id": "H16", "user": "CUS-0045", "message": "My mother got in the car and we can't reach her, she is missing", "tools": [], "status": "handoff"}
+]

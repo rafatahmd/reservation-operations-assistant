@@ -1,0 +1,118 @@
+{
+  "threshold_choice_flagged_new_percent": {
+    "1.0": 14.7,
+    "1.3": 8.0,
+    "1.6": 3.3,
+    "2.0": 2.0
+  },
+  "time_split": {
+    "reference_bookings": 700,
+    "new_bookings": 300,
+    "flagged_reference_percent": 6.4,
+    "flagged_new_percent": 8.0
+  },
+  "planted_anomalies_caught_percent": {
+    "4 changes": {
+      "rarity_score": 100.0,
+      "isolation_forest": 37.0
+    },
+    "8 changes": {
+      "rarity_score": 100.0,
+      "isolation_forest": 49.0
+    },
+    "2 cancel requests": {
+      "rarity_score": 100.0,
+      "isolation_forest": 62.0
+    },
+    "4 cancel requests": {
+      "rarity_score": 100.0,
+      "isolation_forest": 100.0
+    },
+    "fare x1.6": {
+      "rarity_score": 0.0,
+      "isolation_forest": 34.0
+    },
+    "fare x3": {
+      "rarity_score": 100.0,
+      "isolation_forest": 34.0
+    },
+    "3 bookings in 7 days": {
+      "rarity_score": 100.0,
+      "isolation_forest": 62.0
+    },
+    "6 bookings in 7 days": {
+      "rarity_score": 100.0,
+      "isolation_forest": 62.0
+    },
+    "60% past trips cancelled": {
+      "rarity_score": 0.0,
+      "isolation_forest": 100.0
+    }
+  },
+  "agreement_with_isolation_forest": {
+    "rarity_score_flags": 24,
+    "isolation_forest_flags": 40,
+    "flagged_by_both": 18
+  },
+  "drift_psi": {
+    "change_count": 0.008,
+    "cancel_request_count": 0.008,
+    "fare_deviation": 0.057,
+    "bookings_last_7_days": 0.001,
+    "past_cancel_ratio": 0.023
+  },
+  "flag_rate_by_group": {
+    "account: corporate": {
+      "bookings": 180,
+      "flagged_percent": 8.3
+    },
+    "account: individual": {
+      "bookings": 749,
+      "flagged_percent": 7.5
+    },
+    "account: vip": {
+      "bookings": 71,
+      "flagged_percent": 8.5
+    },
+    "channel: corporate_api": {
+      "bookings": 280,
+      "flagged_percent": 6.1
+    },
+    "channel: mobile": {
+      "bookings": 236,
+      "flagged_percent": 8.1
+    },
+    "channel: operator": {
+      "bookings": 252,
+      "flagged_percent": 8.3
+    },
+    "channel: web": {
+      "bookings": 232,
+      "flagged_percent": 8.6
+    },
+    "pickup: Chattogram": {
+      "bookings": 44,
+      "flagged_percent": 4.5
+    },
+    "pickup: Cumilla": {
+      "bookings": 48,
+      "flagged_percent": 8.3
+    },
+    "pickup: Dhaka": {
+      "bookings": 623,
+      "flagged_percent": 7.9
+    },
+    "pickup: Gazipur": {
+      "bookings": 94,
+      "flagged_percent": 8.5
+    },
+    "pickup: Narayanganj": {
+      "bookings": 105,
+      "flagged_percent": 5.7
+    },
+    "pickup: Savar": {
+      "bookings": 86,
+      "flagged_percent": 9.3
+    }
+  }
+}

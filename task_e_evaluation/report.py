@@ -1,0 +1,149 @@
+"""Run every test suite and evaluation, then write REPORT.md and results.json."""
+import json
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from task_a_rag.config import ROOT
+from task_a_rag.config import Settings as RagSettings
+from task_a_rag.evaluate import run as evaluate_rag
+from task_a_rag.pipeline import RagPipeline
+from task_b_agent.booking_service import BookingService
+from task_b_agent.config import Settings as AgentSettings
+from task_b_agent.evaluate import run as evaluate_agent
+from task_b_agent.planner import RulesPlanner
+from task_b_agent.store import Store
+from task_b_agent.tools import RagPolicyProvider
+from task_b_agent.workflow import Assistant
+from task_c_anomaly.data import load_bookings
+from task_c_anomaly.detector import AnomalyDetector
+from task_c_anomaly.evaluate import run as evaluate_anomaly
+
+from .expectations import grade, load
+
+HERE = Path(__file__).parent
+SUITES = ["task_a_rag", "task_b_agent", "task_c_anomaly", "task_d_api", "task_e_evaluation", "chat_ui"]
+
+
+def run_suite(name: str) -> dict:
+    with tempfile.TemporaryDirectory() as folder:
+        out = Path(folder) / "junit.xml"
+        subprocess.run([sys.executable, "-m", "pytest", name, "-p", "no:cacheprovider", f"--junitxml={out}"],
+                       cwd=ROOT, capture_output=True, timeout=300, check=False)
+        if not out.exists():
+            return {"tests": 0, "failed": 1, "skipped": 0}
+        suite = ET.parse(out).getroot().find("testsuite")
+    return {"tests": int(suite.get("tests")), "failed": int(suite.get("failures")) + int(suite.get("errors")),
+            "skipped": int(suite.get("skipped"))}
+
+
+def answer_supplied_questions(assistant: Assistant) -> list[dict]:
+    rows = []
+    for item in load():
+        row = {k: item[k] for k in ("id", "question", "kind")}
+        if item["kind"] in ("policy", "booking"):
+            user = assistant.service.get_principal(item["user"])
+            reply = assistant.handle(user, item["question"])
+            quotes = " ".join(s.quote for s in reply.sources)
+            sources = list(dict.fromkeys(s.source for s in reply.sources))
+            row |= {"verdict": grade(item, f"{reply.message} {quotes}", sources), "status": reply.status,
+                    "sources": sources, "answer": reply.message}
+        rows.append(row)
+    return rows
+
+
+def anomaly_answers() -> dict:
+    bookings = load_bookings()
+    results = AnomalyDetector.fit(bookings).score(bookings)
+    return {
+        "Q19": [b.booking_id for b in bookings if b.change_count >= 4],
+        "Q20": {"levels": dict(Counter(r.level for r in results)),
+                "reasons": dict(Counter(f.feature for r in results if r.level != "normal" for f in r.factors)),
+                "contradictory_records": sum(bool(r.record_problems) for r in results)},
+    }
+
+
+def build() -> dict:
+    with ThreadPoolExecutor(len(SUITES)) as pool:
+        suites = pool.map(run_suite, SUITES)
+        rag = RagPipeline.from_settings(RagSettings(generator="extractive"))
+        settings = AgentSettings(planner="rules")
+        with tempfile.TemporaryDirectory() as folder:
+            assistant = Assistant(BookingService(settings.data_dir), RagPolicyProvider(rag),
+                                  Store(Path(folder) / "e.sqlite3"), RulesPlanner(), settings)
+            supplied = answer_supplied_questions(assistant)
+            agent = {name: evaluate_agent(assistant, settings, f"{name}.json")["summary"]
+                     for name in ("scenarios", "scenarios_unseen")}
+        return {"tests": dict(zip(SUITES, suites)), "rag": evaluate_rag(rag, ["dev", "test", "holdout"])["summary"],
+                "agent": agent, "anomaly": evaluate_anomaly(load_bookings()),
+                "supplied_questions": supplied, "anomaly_answers": anomaly_answers()}
+
+
+def _table(header: list[str], rows: list[list]) -> str:
+    lines = [header, ["---"] * len(header), *rows]
+    return "\n".join("| " + " | ".join(str(c) for c in line) + " |" for line in lines) + "\n"
+
+
+def to_markdown(r: dict) -> str:
+    asked = [q for q in r["supplied_questions"] if "verdict" in q]
+    tally = Counter(q["verdict"] for q in asked)
+    q20 = r["anomaly_answers"]["Q20"]
+    tests = [[name, t["tests"], t["failed"], t["skipped"]] for name, t in r["tests"].items()]
+    rag_rows = [("Recall@5", "recall_at_k"), ("Mean reciprocal rank", "mrr"),
+                ("Citation precision", "citation_precision"), ("Fact coverage", "fact_coverage"),
+                ("Grounded", "grounded"), ("Answered when it should", "answered_when_it_should"),
+                ("Declined when it should", "abstained_when_it_should")]
+    agent = r["agent"]
+    planted = r["anomaly"]["planted_anomalies_caught_percent"]
+    return f"""# Evaluation report
+
+Generated by `python -m task_e_evaluation`. Everything ran in **offline mode**: policy answers quote the
+source text, and messages are read by fixed rules. Claude mode has never been run live, so it has no results.
+
+## Automated tests
+{_table(["Suite", "Tests", "Failed", "Skipped"], tests)}
+Negative tests cover missing evidence, invalid bookings, timeouts, malformed replies, bad tokens, 403s,
+duplicates and self-approval.
+
+## Retrieval and groundedness (Task A)
+{_table(["Metric", "Dev", "Test", "Holdout"], [[label, *(r["rag"][s][key] for s in ("dev", "test", "holdout"))] for label, key in rag_rows])}
+- **Recall@5:** share of the passages needed that were in the top 5 results.
+- **Fact coverage:** share of hand-picked facts found in the quoted sources.
+- **Grounded:** every citation was retrieved, and every number appears in the sources or question. Expected to be
+  1.0 offline, because that mode only quotes.
+- All three sets were seen before the final design was chosen, so none is a fully unseen score.
+
+## Agent (Task B)
+{_table(["Metric", "Original scenarios", "Fresh phrasing"], [[label, agent["scenarios"][key], agent["scenarios_unseen"][key]] for label, key in (("Correct tools, in order", "correct_tools_in_order"), ("Correct outcome", "correct_outcome"), ("Both correct", "both_correct"), ("Nothing sent before the user says yes", "nothing_sent_before_yes"))])}
+The rules were written alongside the original scenarios. **Fresh phrasing is the realistic score.**
+
+## Anomaly detection (Task C)
+Flagged {r["anomaly"]["time_split"]["flagged_reference_percent"]}% of older bookings and {r["anomaly"]["time_split"]["flagged_new_percent"]}% of newer ones.
+
+{_table(["Planted anomaly", "Caught by this method (%)", "Isolation Forest (%)"], [[k, v["rarity_score"], v["isolation_forest"]] for k, v in planted.items()])}
+There are no labels, so this shows the method works as designed. It does not show that it finds fraud.
+
+## The 40 supplied questions
+- **{len(asked)} asked through the assistant:** {tally["pass"]} pass, {tally["partial"]} partial, {tally["fail"]} fail.
+- **2 answered by Task C** (Q19, Q20), below.
+- **{sum(q["kind"] == "design" for q in r["supplied_questions"])} are design questions**, answered in [DESIGN_QUESTIONS.md](../docs/DESIGN_QUESTIONS.md). They are not scored.
+
+Grading is automatic. *Pass:* every expected fact is in the answer or its quotes. *Partial:* the right document was
+quoted but not the expected fact. *Fail:* neither. A pass can still include irrelevant quotes.
+
+{_table(["ID", "Question", "Result", "Sources"], [[q["id"], q["question"], q["verdict"], ", ".join(s.removesuffix(".md") for s in q["sources"]) or ("booking record" if q["kind"] == "booking" else "none")] for q in asked])}
+**Q19, bookings with unusually high change counts:** {len(r["anomaly_answers"]["Q19"])} bookings were changed 4 or 5 times: {", ".join(r["anomaly_answers"]["Q19"])}.
+
+**Q20, anomaly patterns:** {q20["levels"].get("high", 0)} high and {q20["levels"].get("review", 0)} for review. Reasons: {", ".join(f"{k.replace('_', ' ')} ({v})" for k, v in q20["reasons"].items())}. Fares and pickup times show no outliers. {q20["contradictory_records"]} records are marked refunded without being cancelled.
+"""
+
+
+def write() -> dict:
+    results = build()
+    (HERE / "results.json").write_text(json.dumps(results, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (HERE / "REPORT.md").write_text(to_markdown(results), encoding="utf-8")
+    return results

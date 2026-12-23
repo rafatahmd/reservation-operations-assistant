@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reservation assistant</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/chat/style.css">
+</head>
+<body>
+<header>
+  <h1>Reservation assistant</h1>
+  <label for="user">Signed in as</label>
+  <select id="user"></select>
+  <button id="new" type="button" class="quiet">New chat</button>
+</header>
+
+<main>
+  <section id="approvals" aria-labelledby="approvals-title" hidden>
+    <div class="row">
+      <h2 id="approvals-title">Waiting for your decision</h2>
+      <button id="refresh" type="button" class="quiet">Refresh</button>
+    </div>
+    <ul id="approval-list"></ul>
+  </section>
+
+  <section id="empty">
+    <p class="lead">Ask about a policy, check a booking, or request a change or cancellation.</p>
+    <div id="suggestions"></div>
+  </section>
+
+  <ol id="log" aria-label="Conversation"></ol>
+</main>
+
+<footer>
+  <form id="form">
+    <label for="input" class="hidden">Message</label>
+    <textarea id="input" rows="1" maxlength="1000" placeholder="Type a message" autocomplete="off"></textarea>
+    <button id="send" type="submit">Send</button>
+  </form>
+  <p class="note">Mock system, set to 1 October 2026. A person reviews every request, and no booking is ever changed here.</p>
+</footer>
+<div id="announce" class="hidden" aria-live="polite"></div>
+<script src="/chat/app.js"></script>
+</body>
+</html>

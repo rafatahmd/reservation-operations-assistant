@@ -1,0 +1,2 @@
+# Task B adds no packages of its own.
+-r ../task_a_rag/requirements.txt
