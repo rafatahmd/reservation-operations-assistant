@@ -57,7 +57,7 @@ If a step fails, the workflow stops. Resuming continues from that step.
 | Repeat customers were flagged unfairly | The flag rate rose for newer bookings | Compare only customers with enough history |
 | One outage could cause four model attempts | Reading the code before adding the API | Retry in one place only |
 
-The first is the best one to present. Details are in the [Task B README](../task_b_agent/README.md).
+Details of the first are in the [Task B README](../task_b_agent/README.md).
 
 ## Limitations
 - **Claude mode has never been run live.** It has only been tested against a fake server.
