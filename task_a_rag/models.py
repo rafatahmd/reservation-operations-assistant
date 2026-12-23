@@ -70,4 +70,7 @@ class RagAnswer(BaseModel):
     generator: str
     top_similarity: float | None = None
     latency_ms: float = 0
+    # How the search went: chunk ID and similarity for each passage, and the cutoff used.
+    retrieved: list[tuple[str, float]] = []
+    min_similarity: float = 0
     usage: Usage = Usage()

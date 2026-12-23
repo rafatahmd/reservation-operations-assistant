@@ -19,7 +19,7 @@ Test users are listed in the [Task B README](../task_b_agent/README.md). [API_EX
 
 ## Test it
 ```
-.venv/bin/python -m pytest task_d_api      # 44 tests, no secret or model needed
+.venv/bin/python -m pytest task_d_api      # 45 tests, no secret or model needed
 ```
 
 ## Endpoints

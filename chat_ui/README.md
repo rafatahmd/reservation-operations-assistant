@@ -1,6 +1,6 @@
 # Chat UI
 
-A small web chat over the Task D API. You can watch each step run and the answer stream in. It is an extra: the brief doesn't ask for a UI.
+A small web chat over the Task D API. You can watch each step run and the answer stream in, and see what happens inside. It is an extra: the brief doesn't ask for a UI.
 
 ## Run it
 From the project root:
@@ -17,6 +17,13 @@ No API key or `.env` is needed. Use `--port 8001` if 8000 is taken.
 3. Switch to **ops-lead** and approve or reject it.
 4. As **CUS-0003**, choose "Show me BK-000178". It is refused, because the booking belongs to someone else.
 
+## Behind the scenes
+The panel on the right draws each request live: the sign-in check, the intent, the planned steps, each tool's result and time, how closely each policy passage matched, and the raw events. Under each step is the file that does it.
+
+- **Slow motion** is on by default, because the work usually takes well under a tenth of a second. It only delays the drawing. The times shown are real.
+- The panel shows only what the server sends in `trace` events. The plain Task D API never sends them; `python -m chat_ui` turns them on with `build_app(trace=True)`.
+- `trace` events never say why access was refused, so they don't reveal whether someone else's booking exists.
+
 ## Test it
 ```
 .venv/bin/python -m pytest chat_ui
@@ -29,6 +36,7 @@ The page calls `POST /assistant/messages/stream`, which sends server-sent events
 | Event | Meaning |
 |---|---|
 | `step` | A tool started, is retrying, finished or failed. Sent live |
+| `trace` | The inner workings, for the panel. Demo UI only |
 | `delta` | The next piece of the answer |
 | `done` | The complete reply, the same as `POST /assistant/messages` returns |
 | `error` | The request failed |

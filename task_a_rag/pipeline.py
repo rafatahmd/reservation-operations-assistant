@@ -93,6 +93,8 @@ class RagPipeline:
         passages = self.search(question)
         result = self._answer(question.strip(), passages)
         result.top_similarity = round(max(p.similarity for p in passages), 4) if passages else None
+        result.retrieved = [(p.chunk.chunk_id, round(p.similarity, 4)) for p in passages]
+        result.min_similarity = self._min_similarity
         result.latency_ms = round((time.perf_counter() - started) * 1000, 1)
         return result
 

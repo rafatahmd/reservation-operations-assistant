@@ -13,7 +13,8 @@ from task_d_api.auth import create_token
 from task_d_api.config import ApiSettings
 
 STATIC = Path(__file__).parent / "static"
-FILES = {"index.html": "text/html", "app.js": "text/javascript", "style.css": "text/css"}
+FILES = {"index.html": "text/html", "app.js": "text/javascript", "inside.js": "text/javascript",
+         "style.css": "text/css"}
 DEMO_USERS = {
     "CUS-0045": "Customer with one upcoming booking",
     "CUS-0003": "Customer with two upcoming bookings",

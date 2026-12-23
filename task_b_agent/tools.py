@@ -53,6 +53,9 @@ class RagPolicyProvider:
         if answer.usage.input_tokens:
             found["usage"] = {"model": answer.generator.removeprefix("claude:"),
                               **answer.usage.model_dump()}
+        found["trace"] = {"passages": answer.retrieved, "cutoff": answer.min_similarity,
+                          "generator": answer.generator, "result": answer.status,
+                          "note": answer.limitation, "ms": answer.latency_ms}
         return found
 
 
@@ -61,12 +64,13 @@ class CallContext:
     principal: Principal
     workflow_id: str
     correlation_id: str
-    # Told about each step as it happens, for live progress. Gets (tool, state).
-    on_step: Callable[[str, str], None] | None = None
+    # Told what happens as it happens. Gets ("step", ...) for progress a user may see,
+    # and ("trace", ...) for the inner workings, which only the demo UI shows.
+    on_event: Callable[[str, dict], None] | None = None
 
-    def progress(self, tool: str, state: str) -> None:
-        if self.on_step:
-            self.on_step(tool, state)
+    def emit(self, name: str, **data) -> None:
+        if self.on_event:
+            self.on_event(name, data)
 
 
 @dataclass(frozen=True)
@@ -76,6 +80,10 @@ class Tool:
     output_model: type[BaseModel]
     timeout_s: float
     retry_once: bool = True  # only for read-only tools
+
+
+def _ms(started: float) -> float:
+    return round((time.perf_counter() - started) * 1000, 1)
 
 
 def _run_with_timeout(fn: Callable[[], Any], timeout_s: float) -> Any:
@@ -121,20 +129,24 @@ class ToolBox:
             raise ToolError("invalid_input") from exc
 
         attempts = 2 if tool.retry_once else 1
-        ctx.progress(name, "started")
+        ctx.emit("step", tool=name, state="started")
         for attempt in range(1, attempts + 1):
             started = time.perf_counter()
             try:
                 output = self._call(tool, parsed, ctx)
             except ToolError as exc:
                 self._audit(ctx, name, exc.code, attempt, started, exc.internal_reason)
+                # Never the internal reason: it would reveal whether someone else's booking exists.
+                ctx.emit("trace", stage="tool", tool=name, outcome=exc.code, attempt=attempt, ms=_ms(started))
                 if not exc.transient or attempt == attempts:
-                    ctx.progress(name, "failed")
+                    ctx.emit("step", tool=name, state="failed")
                     raise
-                ctx.progress(name, "retrying")
+                ctx.emit("step", tool=name, state="retrying")
             else:
                 self._audit(ctx, name, "ok", attempt, started)
-                ctx.progress(name, "done")
+                ctx.emit("trace", stage="tool", tool=name, outcome="ok", attempt=attempt, ms=_ms(started),
+                         input=parsed.model_dump(mode="json"), output=output.model_dump(mode="json"))
+                ctx.emit("step", tool=name, state="done")
                 return output
         raise AssertionError("unreachable")
 
@@ -148,7 +160,7 @@ class ToolBox:
             raise ToolError("unavailable") from exc
 
     def _audit(self, ctx, tool, outcome, attempt, started, reason="") -> None:
-        ms = round((time.perf_counter() - started) * 1000, 1) if started else 0
+        ms = _ms(started) if started else 0
         detail = {"tool": tool, "outcome": outcome, "attempt": attempt, "ms": ms}
         if reason:
             detail["reason"] = reason
@@ -186,6 +198,8 @@ class ToolBox:
 
     def _policy(self, ctx, args: PolicyInput):
         found = self._policies.lookup(args.question)
+        if trace := found.pop("trace", None):
+            ctx.emit("trace", stage="policy_search", **trace)
         if usage := found.pop("usage", None):
             self._store.audit(ctx.correlation_id, ctx.workflow_id, ctx.principal.user_id, "llm_usage",
                               component="policy_answer", **usage)

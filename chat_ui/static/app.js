@@ -118,6 +118,7 @@ async function send(text, retryOf) {
   $("log").append(item);
   scrollDown();
 
+  inside.start();
   const rows = {};
   let written = "";
   let finished = false;
@@ -125,6 +126,7 @@ async function send(text, retryOf) {
     const response = await api("POST", "/assistant/messages/stream", body);
     for await (const [name, data] of readEvents(response)) {
       if (mySession !== session) return;
+      inside.show(name, data);
       if (name === "step") {
         if (!rows[data.tool]) steps.append(rows[data.tool] = el("li"));
         rows[data.tool].dataset.state = data.state;
@@ -142,11 +144,13 @@ async function send(text, retryOf) {
         $("announce").textContent = data.message;
       }
       scrollDown();
+      await inside.pause(name, data);
     }
     if (!finished) throw new Error("The connection was lost before the answer finished.");
   } catch (error) {
     if (mySession !== session) return;
     const message = error instanceof TypeError ? "Can't reach the server. Is it still running?" : error.message;
+    inside.stop();
     item.append(el("p", "status failed", message), actions(button("Try again", () => send(null, body))));
     $("announce").textContent = message;
     scrollDown();
@@ -240,6 +244,7 @@ function newChat() {
   workflowId = null;
   setBusy(false);
   $("log").replaceChildren();
+  inside.clear();
   $("empty").hidden = false;
   $("suggestions").replaceChildren(...(SUGGESTIONS[$("user").value] ?? []).map((s) => button(s, () => send(s))));
   $("input").focus();

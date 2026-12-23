@@ -224,13 +224,18 @@ def test_no_text_is_streamed_before_the_work_is_finished():
 
     finished = []
 
-    def work(on_step):
-        on_step("get_booking_policy", "started")
+    def work(on_event):
+        on_event("step", {"tool": "get_booking_policy", "state": "started"})
         finished.append(True)
         return AgentReply(workflow_id="WF-1", status="completed", message="Checked answer")
     stream = stream_reply(work, "r1", word_delay_s=0)
     names = [(e.split("\n")[0], bool(finished)) for e in stream]
     assert all(done for name, done in names if name == "event: delta")
+
+
+def test_plain_api_never_sends_the_inner_workings(call):
+    r = call("POST", "/assistant/messages/stream", json={"message": "Cancel BK-000178"})
+    assert {name for name, _ in read_events(r)} == {"step", "delta", "done"}
 
 
 def test_stream_reports_errors_without_details(call, assistant):

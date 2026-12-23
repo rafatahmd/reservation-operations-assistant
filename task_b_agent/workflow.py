@@ -64,7 +64,7 @@ class Assistant:
     # ---- public actions ----
     def handle(self, principal: Principal, message: str, *, request_id: str | None = None,
                workflow_id: str | None = None, correlation_id: str | None = None,
-               on_step: Callable[[str, str], None] | None = None) -> AgentReply:
+               on_event: Callable[[str, dict], None] | None = None) -> AgentReply:
         """Process a message. Repeating a request_id returns the first reply and does no new work."""
         message = message.strip()
         if not message or len(message) > MAX_MESSAGE_CHARS:
@@ -74,9 +74,9 @@ class Assistant:
         def work():
             state = (self._claim(principal, workflow_id, "awaiting_input") if workflow_id
                      else self._new_state(principal, request_id))
-            ctx = CallContext(principal, state.workflow_id, correlation_id, on_step)
+            ctx = CallContext(principal, state.workflow_id, correlation_id, on_event)
             return self._understand(state, message, ctx) or self._run(state, ctx)
-        return self._once(principal, request_id, f"{workflow_id}\n{message}", correlation_id, work, on_step)
+        return self._once(principal, request_id, f"{workflow_id}\n{message}", correlation_id, work, on_event)
 
     def submit(self, principal: Principal, booking_id: str, intent: Literal["cancel", "change"], text: str,
                *, request_id: str | None = None, change_type: ChangeType | None = None,
@@ -104,19 +104,21 @@ class Assistant:
 
     def _once(self, principal: Principal, request_id: str | None, content: str, correlation_id: str,
               work: Callable[[], AgentReply],
-              on_step: Callable[[str, str], None] | None = None) -> AgentReply:
+              on_event: Callable[[str, dict], None] | None = None) -> AgentReply:
         """Do the work once per request ID. A repeat gets the first reply, or continues a failed one."""
         if request_id is None:
             return work()
         earlier = self.store.begin_request(principal.user_id, request_id, content)
         if earlier:
+            if on_event:
+                on_event("trace", {"stage": "duplicate", "status": earlier.status})
             self.store.audit(correlation_id, earlier.workflow_id, principal.user_id, "duplicate_request")
             if earlier.status != "failed":
                 return earlier
             now = self.get(principal, earlier.workflow_id)
             if now.status != "failed":
                 return now
-            return self.resume(principal, now.workflow_id, correlation_id, on_step)
+            return self.resume(principal, now.workflow_id, correlation_id, on_event)
         reply = None
         try:
             reply = work()
@@ -125,10 +127,10 @@ class Assistant:
             self.store.finish_request(principal.user_id, request_id, reply)
 
     def resume(self, principal: Principal, workflow_id: str, correlation_id: str | None = None,
-               on_step: Callable[[str, str], None] | None = None) -> AgentReply:
+               on_event: Callable[[str, dict], None] | None = None) -> AgentReply:
         """Continue after a failure. Finished steps are not repeated."""
         state = self._claim(principal, workflow_id, "failed")
-        ctx = CallContext(principal, workflow_id, correlation_id or uuid.uuid4().hex, on_step)
+        ctx = CallContext(principal, workflow_id, correlation_id or uuid.uuid4().hex, on_event)
         self.store.audit(ctx.correlation_id, workflow_id, principal.user_id, "resumed",
                          completed_steps=list(state.results))
         if state.intent is None:
@@ -198,6 +200,7 @@ class Assistant:
             answer = "yes" if YES.fullmatch(message) else "no" if NO.fullmatch(message) else "other"
             self.store.audit(ctx.correlation_id, ctx.workflow_id, ctx.principal.user_id, "confirmation",
                              answer=answer)
+            ctx.emit("trace", stage="confirmation", answer=answer)
             if answer == "yes":
                 state.confirmed = True
                 return None
@@ -208,6 +211,7 @@ class Assistant:
         ids = find_booking_ids(message)
         self.store.audit(ctx.correlation_id, ctx.workflow_id, ctx.principal.user_id, "interpreted",
                          planner=self.planner.name, intent=found.intent, booking_ids=len(ids))
+        ctx.emit("trace", stage="understood", planner=self.planner.name, intent=found.intent, booking_ids=ids)
         if found.usage:
             self.store.audit(ctx.correlation_id, ctx.workflow_id, ctx.principal.user_id, "llm_usage",
                              component="planner", **found.usage.model_dump())
@@ -266,6 +270,8 @@ class Assistant:
 
     # ---- running the steps ----
     def _run(self, state: WorkflowState, ctx: CallContext) -> AgentReply:
+        ctx.emit("trace", stage="plan", intent=state.intent, steps=STEPS[state.intent],
+                 done=list(state.results))
         for step in STEPS[state.intent]:
             if step == "request_human_approval" and not state.confirmed:
                 return self._ask_to_confirm(state, ctx)

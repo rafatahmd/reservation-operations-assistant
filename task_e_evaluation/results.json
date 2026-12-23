@@ -16,7 +16,7 @@
       "skipped": 0
     },
     "task_d_api": {
-      "tests": 44,
+      "tests": 45,
       "failed": 0,
       "skipped": 0
     },
@@ -26,7 +26,7 @@
       "skipped": 0
     },
     "chat_ui": {
-      "tests": 4,
+      "tests": 6,
       "failed": 0,
       "skipped": 0
     }

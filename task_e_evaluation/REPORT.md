@@ -9,9 +9,9 @@ source text, and messages are read by fixed rules. Claude mode has never been ru
 | task_a_rag | 30 | 0 | 0 |
 | task_b_agent | 56 | 0 | 0 |
 | task_c_anomaly | 21 | 0 | 0 |
-| task_d_api | 44 | 0 | 0 |
+| task_d_api | 45 | 0 | 0 |
 | task_e_evaluation | 6 | 0 | 0 |
-| chat_ui | 4 | 0 | 0 |
+| chat_ui | 6 | 0 | 0 |
 
 Negative tests cover missing evidence, invalid bookings, timeouts, malformed replies, bad tokens, 403s,
 duplicates and self-approval.

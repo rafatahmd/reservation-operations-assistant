@@ -10,7 +10,7 @@ AI Engineer practical assessment. Each task lives in its own folder, with its ow
 | D: Backend API            | [task_d_api](task_d_api/README.md)               | Built                                                                                                          |
 | E: Evaluation and testing | [task_e_evaluation](task_e_evaluation/README.md) | Built. See the [report](task_e_evaluation/REPORT.md)                                                           |
 | F: Design and defense     | [docs](docs/ARCHITECTURE.md)                     | [Architecture](docs/ARCHITECTURE.md), [design questions](docs/DESIGN_QUESTIONS.md), [demo guide](docs/DEMO.md) |
-| Extra: chat UI            | [chat_ui](chat_ui/README.md)                     | Built. Streams each step and the answer                                                                        |
+| Extra: chat UI            | [chat_ui](chat_ui/README.md)                     | Built. Streams each step and the answer, and shows what happens inside                                         |
 
 The supplied starter kit is not included in this repository. **To run anything, first copy the kit into the project root as `candidate-pack/`**, so that `candidate-pack/policies/` and `candidate-pack/data/` exist. The code only reads it.
 

@@ -36,7 +36,9 @@ class ApiError(Exception):
         self.status, self.code, self.message, self.extra = status, code, message, extra
 
 
-def create_app(settings: ApiSettings, assistant: Assistant, anomalies: list[AnomalyResult]) -> FastAPI:
+def create_app(settings: ApiSettings, assistant: Assistant, anomalies: list[AnomalyResult],
+               trace: bool = False) -> FastAPI:
+    """trace adds the inner workings to the chat stream. Only the local demo UI turns it on."""
     app = FastAPI(title="Reservation Operations API", version="1.0.0",
                   description="Mock system. Nothing here can cancel, refund or change a booking.",
                   responses={code: {"model": ErrorResponse} for code in (401, 403, 409, 422, 503)})
@@ -207,11 +209,12 @@ def create_app(settings: ApiSettings, assistant: Assistant, anomalies: list[Anom
     @app.post("/assistant/messages/stream", tags=["assistant"], response_class=StreamingResponse)
     def stream_message(body: MessageRequest, user: User, request: Request) -> StreamingResponse:
         """The same as /assistant/messages, as server-sent events: step, delta, then done or error."""
-        def work(on_step):
-            return assistant.handle(user, body.message, workflow_id=body.workflow_id, on_step=on_step,
+        def work(on_event):
+            on_event("trace", {"stage": "signed_in", "user": user.user_id, "role": user.role})
+            return assistant.handle(user, body.message, workflow_id=body.workflow_id, on_event=on_event,
                                     request_id=body.idempotency_key, correlation_id=request.state.request_id)
-        return StreamingResponse(stream_reply(work, request.state.request_id), media_type="text/event-stream",
-                                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+        return StreamingResponse(stream_reply(work, request.state.request_id, trace=trace),
+                                 media_type="text/event-stream", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
     @app.get("/assistant/workflows/{workflow_id}", tags=["assistant"])
     def get_workflow(workflow_id: str, user: User) -> AgentReply:
@@ -257,7 +260,7 @@ def create_app(settings: ApiSettings, assistant: Assistant, anomalies: list[Anom
     return app
 
 
-def build_app() -> FastAPI:
+def build_app(trace: bool = False) -> FastAPI:
     """The real app, for `uvicorn --factory task_d_api.app:build_app`."""
     from task_b_agent.config import Settings as AgentSettings
     from task_c_anomaly.data import load_bookings
@@ -274,4 +277,4 @@ def build_app() -> FastAPI:
     settings = ApiSettings()  # first, so a missing secret fails fast
     bookings = load_bookings()
     return create_app(settings, Assistant.from_settings(AgentSettings()),
-                      AnomalyDetector.fit(bookings).score(bookings))
+                      AnomalyDetector.fit(bookings).score(bookings), trace)

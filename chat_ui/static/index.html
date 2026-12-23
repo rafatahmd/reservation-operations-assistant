@@ -13,6 +13,7 @@
   <label for="user">Signed in as</label>
   <select id="user"></select>
   <button id="new" type="button" class="quiet">New chat</button>
+  <button id="toggle" type="button" class="quiet" aria-controls="inside" aria-expanded="false">Behind the scenes</button>
 </header>
 
 <main>
@@ -32,6 +33,20 @@
   <ol id="log" aria-label="Conversation"></ol>
 </main>
 
+<aside id="inside" aria-labelledby="inside-title" hidden>
+  <div class="row">
+    <h2 id="inside-title">Behind the scenes</h2>
+    <label class="check"><input id="slow" type="checkbox" checked> Slow motion</label>
+  </div>
+  <p id="inside-empty" class="note">Send a message to watch each part of the system work.</p>
+  <ol id="flow"></ol>
+  <section id="raw" hidden>
+    <h3>Events from the server</h3>
+    <p class="note">As received, with the real time since the request began. Select one to see its data.</p>
+    <div id="events"></div>
+  </section>
+</aside>
+
 <footer>
   <form id="form">
     <label for="input" class="hidden">Message</label>
@@ -41,6 +56,7 @@
   <p class="note">Mock system, set to 1 October 2026. A person reviews every request, and no booking is ever changed here.</p>
 </footer>
 <div id="announce" class="hidden" aria-live="polite"></div>
+<script src="/chat/inside.js"></script>
 <script src="/chat/app.js"></script>
 </body>
 </html>
